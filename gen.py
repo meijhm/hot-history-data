@@ -22,7 +22,7 @@ def fetch(t):
             "rank": i + 1, "code": it.get("code"), "name": it.get("name"),
             "heat": it.get("rate"), "pct": it.get("rise_and_fall"),
             "chg": it.get("hot_rank_chg"),
-            "concepts": [c.get("name") for c in (it.get("tag") or {}).get("concept_tag") or []],
+            "concepts": [c if isinstance(c,str) else c.get("name") for c in (it.get("tag") or {}).get("concept_tag") or []],
             "pop": ((it.get("tag") or {}).get("popularity_tag") or "")})
     return items
 
