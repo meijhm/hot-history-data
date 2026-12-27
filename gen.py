@@ -41,7 +41,7 @@ def main():
     date, hour = now.strftime("%Y-%m-%d"), now.strftime("%H")
     os.makedirs(DATA, exist_ok=True)
     path = os.path.join(DATA, date + ".json")
-    day = {"date": date, "hour": {}, "day": None}
+    day = {"date": date, "hour": {}, "day": None, "concept": {}}
     if os.path.exists(path):
         day = json.load(open(path))
     try:
@@ -49,6 +49,13 @@ def main():
     except Exception:
         items = None
     day["hour"][hour] = items if items else fetch("hour")
+    day.setdefault("concept", {})
+    try:
+        items = fetch_upp(date, hour, "concept")
+    except Exception:
+        items = None
+    if items:
+        day["concept"][hour] = items
     if hour == "09" and not day.get("day"):
         try:
             items = fetch_upp(date, "09", "day")
