@@ -26,6 +26,16 @@ def fetch(t):
             "pop": ((it.get("tag") or {}).get("popularity_tag") or "")})
     return items
 
+UPP = "https://zo8os358-flask-probe-test.apps-1.websson.cloud/hot_history"
+
+def fetch_upp(date, hour, t):
+    """Primary server's snapshot for this slot, so both copies are identical."""
+    url = f"{UPP}?date={date}&hour={hour}&type={t}"
+    req = urllib.request.Request(url, headers={"User-Agent": "Mozilla/5.0"})
+    with urllib.request.urlopen(req, timeout=30) as r:
+        d = json.loads(r.read().decode("utf-8", "replace"))
+    return d.get("items")
+
 def main():
     now = datetime.now(BJ)
     date, hour = now.strftime("%Y-%m-%d"), now.strftime("%H")
@@ -34,9 +44,17 @@ def main():
     day = {"date": date, "hour": {}, "day": None}
     if os.path.exists(path):
         day = json.load(open(path))
-    day["hour"][hour] = fetch("hour")
+    try:
+        items = fetch_upp(date, hour, "hour")
+    except Exception:
+        items = None
+    day["hour"][hour] = items if items else fetch("hour")
     if hour == "09" and not day.get("day"):
-        day["day"] = fetch("day")
+        try:
+            items = fetch_upp(date, "09", "day")
+        except Exception:
+            items = None
+        day["day"] = items if items else fetch("day")
     json.dump(day, open(path, "w"), ensure_ascii=False)
     dates = sorted(f[:-5] for f in os.listdir(DATA)
                    if f.endswith(".json") and f != "index.json")
