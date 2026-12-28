@@ -62,6 +62,23 @@ def main():
         except Exception:
             items = None
         day["day"] = items if items else fetch("day")
+    # backfill any missing slots today from primary (mirror stays identical)
+    for h in range(int(hour) + 1):
+        hh = f"{h:02d}"
+        if hh not in day["hour"]:
+            try:
+                items = fetch_upp(date, hh, "hour")
+            except Exception:
+                items = None
+            if items:
+                day["hour"][hh] = items
+        if hh not in day.get("concept", {}):
+            try:
+                items = fetch_upp(date, hh, "concept")
+            except Exception:
+                items = None
+            if items:
+                day.setdefault("concept", {})[hh] = items
     json.dump(day, open(path, "w"), ensure_ascii=False)
     dates = sorted(f[:-5] for f in os.listdir(DATA)
                    if f.endswith(".json") and f != "index.json")
