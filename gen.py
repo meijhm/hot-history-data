@@ -62,23 +62,40 @@ def main():
         except Exception:
             items = None
         day["day"] = items if items else fetch("day")
-    # backfill any missing slots today from primary (mirror stays identical)
-    for h in range(int(hour) + 1):
-        hh = f"{h:02d}"
-        if hh not in day["hour"]:
+    # backfill missing slots for today and the previous 2 days from
+    # primary only (mirror stays identical; never fabricate past slots
+    # from the live list). Cross-midnight gaps heal on the next run.
+    for back in range(3):
+        d = (now - timedelta(days=back)).strftime("%Y-%m-%d")
+        last_h = int(hour) if back == 0 else 23
+        if d == date:
+            target, tpath = day, path
+        else:
+            tpath = os.path.join(DATA, d + ".json")
+            target = (json.load(open(tpath)) if os.path.exists(tpath)
+                      else {"date": d, "hour": {}, "day": None, "concept": {}})
+        changed = False
+        for h in range(last_h + 1):
+            hh = f"{h:02d}"
+            for kind in ("hour", "concept"):
+                if hh not in target.setdefault(kind, {}):
+                    try:
+                        items = fetch_upp(d, hh, kind)
+                    except Exception:
+                        items = None
+                    if items:
+                        target[kind][hh] = items
+                        changed = True
+        if not target.get("day"):
             try:
-                items = fetch_upp(date, hh, "hour")
+                items = fetch_upp(d, "09", "day")
             except Exception:
                 items = None
             if items:
-                day["hour"][hh] = items
-        if hh not in day.get("concept", {}):
-            try:
-                items = fetch_upp(date, hh, "concept")
-            except Exception:
-                items = None
-            if items:
-                day.setdefault("concept", {})[hh] = items
+                target["day"] = items
+                changed = True
+        if changed and d != date:
+            json.dump(target, open(tpath, "w"), ensure_ascii=False)
     json.dump(day, open(path, "w"), ensure_ascii=False)
     dates = sorted(f[:-5] for f in os.listdir(DATA)
                    if f.endswith(".json") and f != "index.json")
